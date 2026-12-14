@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ClauseGuard">
+<title>ClauseGuard — Instant Fine-Print &amp; Trap Detector</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+<style>
+:root{--bg:#fff;--ink:#0A0A0A;--bd:#E5E7EB;--mute:#6B7280;--red:#DC2626;--amb:#D97706;--grn:#059669;--soft:#F9FAFB}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+.app{display:grid;grid-template-columns:1fr;min-height:100vh;min-height:100dvh}
+.left{padding:16px;padding-top:max(16px,env(safe-area-inset-top));border-bottom:1px solid var(--bd);display:flex;flex-direction:column;gap:14px}
+.right{padding:16px;padding-bottom:max(24px,env(safe-area-inset-bottom));background:var(--soft)}
+header{display:flex;gap:12px;align-items:center}
+h1{margin:0;font:800 26px/1 Georgia,"Times New Roman",serif;letter-spacing:-.5px}
+.sub{color:var(--mute);font-size:13px;margin-top:3px}
+details{border:1px solid var(--bd);border-radius:8px;padding:10px 14px}
+summary{font-weight:700;cursor:pointer;font-size:13px;text-transform:uppercase;letter-spacing:.5px}
+label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px}
+input[type=text],input[type=password],select,textarea{width:100%;border:1px solid var(--bd);border-radius:6px;padding:9px 10px;font:inherit;background:#fff;color:var(--ink)}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--ink);outline-offset:-1px}
+textarea{min-height:220px;resize:vertical;font-size:13.5px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toggle{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;cursor:pointer}
+.toggle input{width:18px;height:18px;accent-color:#0A0A0A}
+.drop{border:2px dashed #cbd0d8;border-radius:10px;padding:18px;text-align:center;color:var(--mute);cursor:pointer;font-size:13px;transition:.15s}
+.drop.over{border-color:var(--ink);background:var(--soft);color:var(--ink)}
+.drop b{color:var(--ink)}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--ink);background:#fff;color:var(--ink);padding:9px 16px;font-weight:600;transition:.15s}
+button:hover{background:var(--soft)}
+button.primary{background:var(--ink);color:#fff;font-size:16px;padding:14px;width:100%;font-weight:700;letter-spacing:.3px}
+button.primary:hover{background:#262626}
+button:disabled{opacity:.5;cursor:not-allowed}
+.link{border:0;background:none;color:var(--mute);text-decoration:underline;padding:4px;font-weight:500;font-size:13px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:20px;margin-bottom:16px}
+.empty{text-align:center;color:var(--mute);padding:90px 20px}
+.empty svg{opacity:.9}
+.gauge{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.ring{position:relative;width:150px;height:150px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:12}
+.ring .bg{stroke:var(--bd)}
+.ring .fg{stroke-linecap:round;transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1),stroke .4s}
+.ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 40px/1 Georgia,serif}
+.ring .num small{font:600 11px sans-serif;color:var(--mute);margin-top:4px}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;letter-spacing:.6px;color:#fff;text-transform:uppercase}
+.HIGH{background:var(--red)}.MEDIUM,.CAUTION{background:var(--amb)}.LOW,.SAFE{background:var(--grn)}
+.gauge .txt{flex:1;min-width:220px}.gauge p{margin:10px 0 0;font-size:16px}
+h2{font:800 13px sans-serif;letter-spacing:1px;text-transform:uppercase;margin:24px 0 12px;color:var(--ink)}
+.flag{border-left:5px solid;padding:16px 18px}
+.flag.HIGH{border-color:var(--red);background:#fff}.flag.MEDIUM{border-color:var(--amb);background:#fff}.flag.LOW{border-color:var(--grn);background:#fff}
+.flag .top{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px}
+.flag h3{margin:0;font-size:17px}
+blockquote{margin:0 0 12px;padding:10px 14px;background:var(--soft);border:1px solid var(--bd);border-radius:6px;font:italic 14px/1.5 Georgia,serif}
+.mean{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--mute);margin-bottom:2px}
+.safe li{margin:6px 0}.safe ul{margin:0;padding-left:0;list-style:none}
+.safe li:before{content:"✓";color:var(--grn);font-weight:800;margin-right:8px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.email{white-space:pre-wrap;font:13.5px/1.55 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border:1px solid var(--bd);border-radius:8px;padding:14px;margin-top:14px}
+.err{background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;padding:12px 14px;border-radius:8px;font-size:14px}
+.sk{background:linear-gradient(90deg,#eceef1 25%,#f6f7f9 37%,#eceef1 63%);background-size:400% 100%;animation:sh 1.3s infinite;border-radius:6px}
+@keyframes sh{0%{background-position:100% 0}100%{background-position:0 0}}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:.25s}
+.toast.on{opacity:1}
+.fade{animation:fi .45s ease both}@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+body{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+input,select,textarea{font-size:16px!important}
+button{min-height:44px}.link{min-height:0}
+.grow{flex:1;min-width:140px}
+.ocr{border:1px solid var(--bd);border-radius:10px;padding:12px 14px;background:#fff}
+.pbar{height:8px;background:var(--bd);border-radius:99px;overflow:hidden;margin-top:8px}
+.pbar i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
+#installBtn{margin-left:auto;min-height:36px;padding:4px 12px;font-size:13px}
+#scan{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#out,#text{-webkit-user-select:text;user-select:text}
+#tb{position:fixed;z-index:60;display:none;gap:2px;padding:4px;background:#0A0A0A;color:#fff;border:1px solid #262626;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#tb button{border:0;background:transparent;color:#fff;padding:6px 14px;border-radius:999px;font-size:13px;min-height:36px;white-space:nowrap}
+#tb button:hover{background:#262626}#tb .hl{background:#fff;color:#0A0A0A}#tb .hl:hover{background:#E5E7EB}
+#sheet{position:fixed;inset:0;z-index:70;background:rgba(10,10,10,.5);display:none;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+.sheetcard{background:#fff;width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:20px 20px max(20px,env(safe-area-inset-bottom));max-height:85vh;max-height:85dvh;overflow:auto;animation:up .25s ease}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheethd{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.sheetcard h3{margin:10px 0 12px;font-size:18px}
+@media(pointer:coarse){.drop{display:none}}
+@media(min-width:601px){#sheet{align-items:center}.sheetcard{border-radius:16px}}
+@media(min-width:901px){.app{grid-template-columns:minmax(340px,460px) 1fr}.left{padding:28px;border-bottom:0;border-right:1px solid var(--bd)}.right{padding:28px 36px}#scan{position:static;box-shadow:none}}
+@media print{.left,.actions,.toast,#emailBtn{display:none!important}.app{display:block}.right{background:#fff;padding:0}}
+</style>
+</head>
+<body>
+<div class="app">
+<!-- LEFT -->
+<section class="left">
+  <header>
+    <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 6 9v13c0 11 7.5 19.5 18 23 10.5-3.5 18-12 18-23V9z" fill="#0A0A0A"/><rect x="15" y="13" width="18" height="22" rx="2" fill="#fff"/><path d="M19 19h10M19 24h10M19 29h6" stroke="#0A0A0A" stroke-width="2" stroke-linecap="round"/><circle cx="31" cy="30" r="5.5" fill="#DC2626"/><path d="m28.5 30 1.8 1.8 3.2-3.4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h1>ClauseGuard</h1><div class="sub">Instant Fine-Print &amp; Trap Detector</div></div>
+    <button id="installBtn" hidden>Install app</button>
+  </header>
+
+  <details id="cfg">
+    <summary>⚙ API Configuration</summary>
+    <label for="key">API Key (Cerebras or any OpenAI-compatible)</label>
+    <input type="password" id="key" placeholder="csk-… / nvapi-… / sk-…" autocomplete="off">
+    <label for="ep">Endpoint</label>
+    <input type="text" id="ep" value="https://api.cerebras.ai/v1/chat/completions">
+    <label for="model">Model</label>
+    <input type="text" id="model" value="llama-3.3-70b">
+    <div class="row" style="margin-top:10px"><button id="saveCfg" style="padding:6px 12px;font-size:13px">Save</button><button class="link" id="resetCfg">Reset defaults</button></div>
+    <div class="sub" style="margin-top:8px">Stored only in this browser's localStorage. Requests go directly from your browser to the endpoint you set.</div>
+  </details>
+
+  <div class="card" style="margin:0;padding:14px">
+    <label class="toggle"><input type="checkbox" id="demo" checked> Demo Mode (No API Key Needed)</label>
+    <div id="presetBox">
+      <label for="preset">Sample document</label>
+      <select id="preset"></select>
+    </div>
+  </div>
+
+  <div class="drop" id="drop"><b>Drag &amp; drop a PDF or TXT here</b><br>or click to browse</div>
+  <input type="file" id="file" accept=".pdf,.txt,application/pdf,text/plain" hidden>
+  <div class="row"><button id="upBtn" class="grow">📄 Upload PDF / TXT</button><button id="camBtn" class="grow">📷 Scan Photo / Camera</button></div>
+  <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+  <div class="ocr" id="ocr" hidden><div class="row" style="justify-content:space-between"><b id="ocrMsg" style="font-size:13px">Preparing…</b><span class="sub" id="ocrPct">0%</span></div><div class="pbar"><i id="ocrFill"></i></div></div>
+  <div id="fname" class="sub"></div>
+
+  <div>
+    <div class="row" style="justify-content:space-between"><label for="text" style="margin:0 0 4px">Or paste the fine print</label><span class="sub" id="count">0 chars</span></div>
+    <textarea id="text" placeholder="Paste Terms of Service, a contract, contest rules, a privacy policy…"></textarea>
+    <div class="row" style="margin-top:6px"><button class="link" id="clear">Clear</button></div>
+  </div>
+  <button class="primary" id="scan">Scan Fine Print</button>
+</section>
+
+<!-- RIGHT -->
+<section class="right" id="out" aria-live="polite"></section>
+</div>
+<div id="tb" role="toolbar" aria-label="Selection actions"><button data-a="copy">Copy</button><button data-a="all">Select All</button><button data-a="scan" class="hl">Scan Selection</button></div>
+<div id="sheet"><div class="sheetcard" id="sheetBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DEF={ep:"https://api.cerebras.ai/v1/chat/completions",model:"llama-3.3-70b"};
+let result=null,emailText="";
+
+/* ---------- Demo data ---------- */
+const T1=["By starting your Free Trial you authorize Streamly to charge your payment method $19.99 after 7 days.","Your subscription will automatically renew each month at the then-current rate, which may increase without prior notice.","To cancel, you must call our support line between 9:00 AM and 5:00 PM EST on weekdays, at least 72 hours before renewal.","No refunds will be issued for partial billing periods.","Streamly may share your viewing history with advertising partners.","Any dispute shall be resolved by binding arbitration and you waive the right to participate in a class action."];
+const T2=["By submitting an entry, you grant Sponsor a perpetual, irrevocable, worldwide, royalty-free license to use, modify, and sell your submission for any purpose.","Sponsor owns all intellectual property in entries whether or not selected as a winner.","Entrants must be 18 or older and residents of Delaware; entry is void elsewhere.","Entry fee of $25 is non-refundable.","Sponsor may disqualify any entrant at its sole discretion without explanation.","Prize may be substituted with a voucher of lesser value."];
+const T3=["We collect precise location, contacts, browsing history, and microphone data even when the app is not in use.","We may sell or share your personal information with third-party data brokers for commercial purposes.","We retain your data indefinitely, even after you delete your account.","By using the app you consent to changes to this policy without further notice.","Users under 16 may use the app with parental consent, which we do not verify.","Our liability is limited to $10."];
+const F=(category,severity,quote,plain_english)=>({category,severity,quote,plain_english});
+const DEMOS=[
+{name:"Sneaky Streaming Free Trial",text:T1.join(" "),res:{risk_score:84,verdict:"HIGH RISK",
+ tldr:"This 'free' trial quietly turns into a paid subscription that is deliberately hard to cancel. Expect price hikes, no refunds, and almost no legal recourse.",
+ red_flags:[F("Auto-Renewal Trap","HIGH",T1[1],"You'll be billed every month forever, and the price can go up without anyone telling you first."),
+ F("Cancellation Obstacle","HIGH",T1[2],"You can only cancel by phone, during office hours, 3 days before you're charged. Miss the window and you pay another month."),
+ F("No Refunds","MEDIUM",T1[3],"If you're charged by mistake or cancel mid-month, you won't get any money back."),
+ F("Data Selling","MEDIUM",T1[4],"What you watch is handed to advertisers to build a profile of you."),
+ F("Rights Waiver","HIGH",T1[5],"You can't sue or join a class action. A private arbitrator, chosen by the company's process, decides.")],
+ safe_points:["The trial length and the post-trial price ($19.99) are stated clearly."],
+ opt_out_email:"Subject: Immediate Cancellation of Subscription and Demand to Cease Billing\n\nTo Streamly Customer Support,\n\nI am writing to formally cancel my subscription and free trial effective immediately, and to withdraw any authorization to charge my payment method.\n\nBe advised that requiring cancellation solely by telephone during limited hours, 72 hours before renewal, is an unreasonable obstacle that may violate consumer protection laws on negative-option and auto-renewal practices (including the FTC's rules and applicable state laws). I request written confirmation within 5 business days.\n\nI also demand that you (1) refund any charge made after this notice, (2) stop sharing my viewing history with advertising partners, and (3) delete my personal data. Any further charges will be disputed with my card issuer.\n\nSincerely,\n[Your Name]\n[Account Email]"}},
+{name:"Predatory Freelance/Contest Rules",text:T2.join(" "),res:{risk_score:91,verdict:"HIGH RISK",
+ tldr:"You pay to enter, lose ownership of your work even if you lose, and the sponsor can disqualify you or swap the prize at will. This is a rights grab, not a contest.",
+ red_flags:[F("Rights Grab","HIGH",T2[0],"The sponsor can sell and modify your work forever, with no payment to you, and you can never take that permission back."),
+ F("IP Ownership Transfer","HIGH",T2[1],"Even if you don't win, the company owns your creative work outright."),
+ F("Age/Eligibility Lockout","MEDIUM",T2[2],"Under-18s and anyone outside Delaware can pay and still be rejected."),
+ F("Non-Refundable Fee","MEDIUM",T2[3],"You pay $25 up front and never get it back, whatever happens."),
+ F("Arbitrary Disqualification","HIGH",T2[4],"They can throw you out after you've paid and give no reason."),
+ F("Prize Substitution","MEDIUM",T2[5],"The prize you were promised can be swapped for something worth less.")],
+ safe_points:[],
+ opt_out_email:"Subject: Withdrawal of Entry and Revocation of License\n\nTo the Contest Sponsor,\n\nI hereby withdraw my entry and request deletion of my submission from all of your systems. I do not consent to the perpetual, irrevocable license or the transfer of ownership described in your rules, and I retain all copyright in my work.\n\nI request a full refund of my $25 entry fee. Retaining the fee while claiming ownership of unselected work may constitute an unfair or deceptive practice under applicable consumer protection law.\n\nPlease confirm in writing within 10 business days that my submission has been removed and will not be used or sold.\n\nSincerely,\n[Your Name]"}},
+{name:"App Privacy & Data Selling Policy",text:T3.join(" "),res:{risk_score:77,verdict:"HIGH RISK",
+ tldr:"This app watches far more than it needs, sells what it learns to data brokers, and keeps it forever. Your only protection is a $10 liability cap.",
+ red_flags:[F("Excessive Data Collection","HIGH",T3[0],"The app can track where you are and listen through your microphone even when you aren't using it."),
+ F("Data Selling","HIGH",T3[1],"Your personal information is a product sold to brokers you've never heard of."),
+ F("Indefinite Retention","MEDIUM",T3[2],"Deleting your account doesn't delete your data."),
+ F("Unilateral Changes","MEDIUM",T3[3],"They can rewrite these rules at any time and you're bound just by continuing to use the app."),
+ F("Age/Eligibility Lockout","LOW",T3[4],"Teens are allowed in, but consent is never checked, so nothing protects minors' data."),
+ F("Liability Cap","MEDIUM",T3[5],"Even if your data leaks and you're harmed, the most you could recover is $10.")],
+ safe_points:["The policy at least discloses that data is sold or shared."],
+ opt_out_email:"Subject: Data Deletion and Do-Not-Sell Request\n\nTo the Privacy Team,\n\nUnder applicable privacy laws (including GDPR, CCPA/CPRA and similar statutes), I request that you: (1) delete all personal data you hold about me, including location, contacts, browsing history and audio data; (2) stop selling or sharing my personal information with third parties; (3) cease background collection of location and microphone data; and (4) notify any brokers who received my data of this request.\n\nIndefinite retention after account deletion is inconsistent with data-minimization obligations. Please confirm completion in writing within 30 days.\n\nSincerely,\n[Your Name]\n[Account Email]"}}
+];
+
+/* ---------- Config ---------- */
+function loadCfg(){
+  $("key").value=localStorage.getItem("cg_key")||"";
+  $("ep").value=localStorage.getItem("cg_ep")||DEF.ep;
+  $("model").value=localStorage.getItem("cg_model")||DEF.model;
+  const d=localStorage.getItem("cg_demo");
+  $("demo").checked=d===null?!$("key").value:d==="1";
+}
+function saveCfg(){
+  try{localStorage.setItem("cg_key",$("key").value.trim());localStorage.setItem("cg_ep",$("ep").value.trim());localStorage.setItem("cg_model",$("model").value.trim());toast("Configuration saved")}catch(e){toast("Could not save (storage blocked)")}
+}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),2000)}
+$("saveCfg").onclick=saveCfg;
+$("resetCfg").onclick=()=>{["cg_key","cg_ep","cg_model"].forEach(k=>localStorage.removeItem(k));loadCfg();$("key").value="";toast("Defaults restored")};
+
+/* ---------- Demo UI ---------- */
+$("preset").innerHTML=DEMOS.map((d,i)=>`<option value="${i}">${esc(d.name)}</option>`).join("");
+function syncDemo(){
+  const on=$("demo").checked;
+  $("presetBox").style.display=on?"block":"none";
+  try{localStorage.setItem("cg_demo",on?"1":"0")}catch(e){}
+  if(on)loadPreset();
+}
+function loadPreset(){$("text").value=DEMOS[$("preset").value].text;updCount();$("fname").textContent=""}
+$("demo").onchange=syncDemo;$("preset").onchange=loadPreset;
+function updCount(){$("count").textContent=$("text").value.length.toLocaleString()+" chars"}
+$("text").oninput=updCount;
+$("clear").onclick=()=>{$("text").value="";$("fname").textContent="";updCount();result=null;renderEmpty()};
+
+/* ---------- File handling ---------- */
+const drop=$("drop");
+drop.onclick=()=>$("file").click();
+["dragenter","dragover"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",ev=>{const f=ev.dataTransfer.files[0];if(f)handleFile(f)});
+$("file").onchange=e=>{if(e.target.files[0])handleFile(e.target.files[0])};
+async function handleFile(f){
+  $("fname").textContent="Reading "+f.name+"…";
+  try{
+    let txt="";
+    if(/\.pdf$/i.test(f.name)||f.type==="application/pdf"){
+      if(!window.pdfjsLib)throw new Error("PDF.js failed to load. Check your connection or paste the text instead.");
+      pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+      for(let p=1;p<=pdf.numPages;p++){
+        const c=await (await pdf.getPage(p)).getTextContent();
+        txt+=c.items.map(i=>i.str).join(" ")+"\n\n";
+        $("fname").textContent=`Reading ${f.name} — page ${p}/${pdf.numPages}`;
+      }
+      if(txt.trim().length<20)throw new Error("No selectable text found — this PDF may be a scanned image.");
+    }else txt=await f.text();
+    $("text").value=txt.trim();updCount();
+    $("demo").checked=!$("key").value&&$("demo").checked;syncDemoUIOnly();
+    $("fname").textContent="✓ "+f.name;
+  }catch(e){$("fname").textContent="";showError(e.message)}
+}
+function syncDemoUIOnly(){$("presetBox").style.display=$("demo").checked?"block":"none"}
+
+/* ---------- Render ---------- */
+function renderEmpty(){
+  $("out").innerHTML=`<div class="empty"><svg width="72" height="72" viewBox="0 0 48 48"><path d="M24 3 6 9v13c0 11 7.5 19.5 18 23 10.5-3.5 18-12 18-23V9z" fill="none" stroke="#0A0A0A" stroke-width="2"/><path d="M19 19h10M19 24h10M19 29h6" stroke="#0A0A0A" stroke-width="2" stroke-linecap="round"/></svg><h2 style="margin:16px 0 6px;font-size:15px">Your audit appears here</h2><p>Paste or upload a contract, then press <b>Scan Fine Print</b>.<br>Try Demo Mode for an instant example.</p></div>`;
+}
+function renderSkeleton(){
+  const b=(w,h,m=0)=>`<div class="sk" style="width:${w};height:${h}px;margin-bottom:${m}px"></div>`;
+  const card=`<div class="card">${b("40%",20,12)}${b("100%",44,12)}${b("90%",14,0)}</div>`;
+  $("out").innerHTML=`<div class="card gauge"><div class="sk" style="width:150px;height:150px;border-radius:50%"></div><div class="txt">${b("45%",24,14)}${b("100%",14,8)}${b("80%",14,0)}</div></div>${b("30%",14,14)}${card}${card}${card}`;
+}
+function showError(msg){$("out").innerHTML=`<div class="err"><b>Couldn't complete the scan.</b><br>${esc(msg)}</div>`}
+const COL={HIGH:"#DC2626",CAUTION:"#D97706",SAFE:"#059669"};
+function render(r){
+  const col=COL[r.verdict]||COL.CAUTION,C=2*Math.PI*54;
+  const flags=[...r.red_flags].sort((a,b)=>({HIGH:0,MEDIUM:1,LOW:2}[a.severity]-{HIGH:0,MEDIUM:1,LOW:2}[b.severity]));
+  $("out").innerHTML=`
+  <div class="card gauge fade">
+    <div class="ring"><svg width="150" height="150" viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" id="fg" cx="60" cy="60" r="54" stroke="${col}" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg><div class="num"><span id="sc">0</span><small>RISK / 100</small></div></div>
+    <div class="txt"><span class="badge" style="background:${col}">${r.verdict==="HIGH RISK"?"HIGH-RISK TRAP":r.verdict==="SAFE"?"SAFE":"PROCEED WITH CAUTION"}</span><p>${esc(r.tldr)}</p></div>
+  </div>
+  <h2>Red Flags &amp; Hidden Traps (${flags.length})</h2>
+  ${flags.length?flags.map((f,i)=>`<div class="card flag ${f.severity} fade" style="animation-delay:${i*70}ms"><div class="top"><h3>${esc(f.category)}</h3><span class="badge ${f.severity}">${f.severity}</span></div><blockquote>“${esc(f.quote)}”</blockquote><div class="mean">What this actually means for you</div><div>${esc(f.plain_english)}</div></div>`).join(""):`<div class="card">No significant red flags detected.</div>`}
+  ${r.safe_points.length?`<h2>Reasonable Terms</h2><div class="card safe"><ul>${r.safe_points.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>`:""}
+  <h2>Action Center</h2>
+  <div class="card"><div class="actions"><button id="emailBtn" class="primary" style="width:auto;font-size:14px;padding:10px 18px">Generate Opt-Out / Cancellation Email</button><button id="expBtn">Export Audit Report (.txt)</button><button id="prtBtn">Print View</button></div><div id="emailBox"></div></div>`;
+  const target=Math.max(0,Math.min(100,r.risk_score));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{$("fg").style.strokeDashoffset=C*(1-target/100)}));
+  const t0=performance.now();(function tick(t){const p=Math.min(1,(t-t0)/1200);$("sc").textContent=Math.round(target*p);if(p<1)requestAnimationFrame(tick)})(t0);
+  $("emailBtn").onclick=showEmail;$("expBtn").onclick=exportTxt;$("prtBtn").onclick=()=>window.print();
+}
+function fallbackEmail(r){
+  return `Subject: Formal Notice — Objection to Unfair Terms and Request to Cancel / Opt Out\n\nTo Whom It May Concern,\n\nI have reviewed your terms and object to the following provisions:\n\n${r.red_flags.filter(f=>f.severity!=="LOW").map((f,i)=>`${i+1}. ${f.category}: "${f.quote}"`).join("\n")}\n\nI hereby cancel any subscription, agreement or enrollment and withdraw consent to data collection, sharing and sale. I request written confirmation within 10 business days, a refund of any amounts charged after this notice, and deletion of my personal data. I reserve all rights under applicable consumer protection law.\n\nSincerely,\n[Your Name]`;
+}
+function showEmail(){
+  emailText=(result.opt_out_email||"").trim()||fallbackEmail(result);
+  $("emailBox").innerHTML=`<div class="email fade" id="emailTxt">${esc(emailText)}</div><div class="actions" style="margin-top:10px"><button id="cpBtn">Copy Email</button></div>`;
+  $("cpBtn").onclick=async()=>{try{await navigator.clipboard.writeText(emailText)}catch(e){const r=document.createRange();r.selectNodeContents($("emailTxt"));const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand("copy")}toast("Email copied to clipboard")};
+}
+function exportTxt(){
+  const r=result,L=[];
+  L.push("CLAUSEGUARD AUDIT REPORT","Generated: "+new Date().toLocaleString(),"=".repeat(50),"",`VERDICT: ${r.verdict}   RISK SCORE: ${r.risk_score}/100`,"",r.tldr,"","RED FLAGS","-".repeat(50));
+  r.red_flags.forEach((f,i)=>L.push(`${i+1}. [${f.severity}] ${f.category}`,`   Quote: "${f.quote}"`,`   Meaning: ${f.plain_english}`,""));
+  if(r.safe_points.length)L.push("REASONABLE TERMS","-".repeat(50),...r.safe_points.map(s=>"• "+s),"");
+  L.push("SUGGESTED OPT-OUT EMAIL","-".repeat(50),(r.opt_out_email||fallbackEmail(r)),"","Not legal advice. Consult a qualified attorney for important decisions.");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([L.join("\n")],{type:"text/plain"}));a.download="ClauseGuard-Audit.txt";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+/* ---------- AI ---------- */
+const SYSTEM=`You are a meticulous consumer-protection legal analyst. Audit the document supplied by the user for hidden traps: auto-renewal, hard cancellation, hidden fees, data selling/sharing, rights/IP grabs, arbitration or class-action waivers, unilateral changes, liability limits, age/eligibility lockouts, indefinite data retention, etc.
+Respond with STRICTLY VALID JSON only — no markdown, no commentary — matching exactly:
+{"risk_score":number 0-100,"verdict":"SAFE"|"CAUTION"|"HIGH RISK","tldr":"exactly 2 plain-English sentences","red_flags":[{"category":"string","severity":"HIGH"|"MEDIUM"|"LOW","quote":"an EXACT verbatim sentence copied from the document","plain_english":"clear explanation of what this means for the user"}],"safe_points":["fair terms worth noting"],"opt_out_email":"a formal, legally assertive cancellation/opt-out email (with Subject line) tailored to the specific clauses found, using [Your Name] placeholders"}
+Rules: quotes must be copied verbatim; scores 0-30 SAFE, 31-65 CAUTION, 66-100 HIGH RISK; order flags by severity; do not invent clauses that are not in the text.`;
+function parseJSON(raw){
+  let s=String(raw).trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");
+  const a=s.indexOf("{"),b=s.lastIndexOf("}");
+  if(a<0||b<0)throw new Error("The model did not return JSON. Try again.");
+  return JSON.parse(s.slice(a,b+1));
+}
+function normalize(o){
+  const sev=s=>{s=String(s||"").toUpperCase();return["HIGH","MEDIUM","LOW"].includes(s)?s:"MEDIUM"};
+  let score=Math.round(Number(o.risk_score));if(isNaN(score))score=50;score=Math.max(0,Math.min(100,score));
+  let v=String(o.verdict||"").toUpperCase().replace("_"," ");
+  if(!["SAFE","CAUTION","HIGH RISK"].includes(v))v=score<=30?"SAFE":score<=65?"CAUTION":"HIGH RISK";
+  return{risk_score:score,verdict:v,tldr:o.tldr||"",
+    red_flags:(Array.isArray(o.red_flags)?o.red_flags:[]).map(f=>({category:f.category||"Concern",severity:sev(f.severity),quote:f.quote||"",plain_english:f.plain_english||""})),
+    safe_points:Array.isArray(o.safe_points)?o.safe_points.map(String):[],opt_out_email:o.opt_out_email||""};
+}
+async function callAI(text){
+  const key=$("key").value.trim(),ep=$("ep").value.trim()||DEF.ep,model=$("model").value.trim()||DEF.model;
+  if(!key)throw new Error("No API key set. Add one under API Configuration, or switch on Demo Mode.");
+  let res;
+  try{
+    res=await fetch(ep,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+      body:JSON.stringify({model,temperature:0.1,max_tokens:4096,messages:[{role:"system",content:SYSTEM},{role:"user",content:"DOCUMENT TO AUDIT:\n\n"+text.slice(0,40000)}]})});
+  }catch(e){throw new Error("Network error — check your connection and endpoint URL. The provider must allow browser (CORS) requests.")}
+  if(res.status===401||res.status===403)throw new Error("Invalid or unauthorized API key. Please check it under API Configuration.");
+  if(res.status===429)throw new Error("Rate limit reached. Wait a few seconds and try again.");
+  if(res.status===404)throw new Error("Endpoint or model not found. Verify the endpoint URL and model name.");
+  if(!res.ok){let d="";try{d=(await res.json()).error?.message||""}catch(e){}throw new Error(`API error ${res.status}. ${d}`)}
+  const data=await res.json(),content=data.choices?.[0]?.message?.content;
+  if(!content)throw new Error("Empty response from the model.");
+  try{return normalize(parseJSON(content))}catch(e){throw new Error("Couldn't parse the model's response as JSON. Please retry.")}
+}
+
+/* ---------- Scan ---------- */
+$("scan").onclick=async()=>{
+  const text=$("text").value.trim();
+  if(text.length<30){showError("Paste or upload at least a few sentences of fine print to scan.");return}
+  const btn=$("scan");btn.disabled=true;btn.textContent="Scanning…";renderSkeleton();
+  if(window.innerWidth<=900)$("out").scrollIntoView({behavior:"smooth"});
+  try{
+    let r;
+    if($("demo").checked){
+      await new Promise(s=>setTimeout(s,1600));
+      const d=DEMOS[$("preset").value];
+      r=normalize(DEMOS.find(x=>x.text===text)?.res||localAudit(text));
+    }else r=await callAI(text);
+    result=r;render(r);
+  }catch(e){showError(e.message)}
+  finally{btn.disabled=false;btn.textContent="Scan Fine Print"}
+};
+
+/* ---------- Offline heuristics (Demo Mode / no key) ---------- */
+const RULES=[
+[/auto(matic(ally)?)?[- ]?renew|renews? (each|every|automatically)|recurring (charge|billing)/i,"Auto-Renewal Trap","HIGH","This keeps charging you on a schedule until you actively cancel, often at a higher price.",22],
+[/cancel[^.]{0,80}(call|phone|in writing|by mail|\d+ (hours|days) (before|prior))|(call|phone)[^.]{0,40}cancel/i,"Cancellation Obstacle","HIGH","Cancelling is made deliberately inconvenient, and missing the window costs you another charge.",20],
+[/perpetual|irrevocable|royalty-free|transfers? (all )?(rights|ownership)|owns? all/i,"Rights Grab","HIGH","You may be giving away permanent control over your work or content, unpaid and with no way to undo it.",22],
+[/(sell|share|disclose|rent)[^.]{0,60}(third|partner|broker|affiliate|advertis)/i,"Data Selling","HIGH","Your personal information can be passed to other companies, often for profit.",20],
+[/arbitration|class[- ]action|waive[^.]{0,40}(right|jury)/i,"Rights Waiver","HIGH","You may lose the right to sue in court or join a class action.",18],
+[/non-?refundable|no refunds?|not (be )?refund/i,"No Refunds","MEDIUM","Money you pay is gone even if something goes wrong.",10],
+[/sole discretion|without (prior )?(notice|explanation)|may (change|modify|amend|update)[^.]{0,40}(terms|policy|price|rate)/i,"One-Sided Control","MEDIUM","The company can change the rules or act against you whenever it likes, without telling you first.",10],
+[/indefinite|even after you delete|(retain|keep|store)[^.]{0,40}after/i,"Indefinite Data Retention","MEDIUM","Your data may be kept long after you stop using the service.",10],
+[/precise location|microphone|contacts|browsing history/i,"Excess Data Collection","MEDIUM","The service collects far more personal data than it likely needs.",10],
+[/liabilit[^.]{0,60}(limited|exclud)|not (be )?liable/i,"Liability Cap","MEDIUM","If the company harms you, what you can recover is capped or zero.",10],
+[/(must be|at least) (1[3-9]|2[01])|residents? of|void where/i,"Age/Eligibility Lockout","LOW","Only certain people qualify. Check you do before paying or sharing anything.",5]
+];
+const sents=t=>(t.replace(/\s+/g," ").match(/[^.!?;\n]+[.!?;]?/g)||[]).map(x=>x.trim()).filter(x=>x.length>15);
+function hit(t){for(const [re,c,sev,pe,w] of RULES)if(re.test(t))return{category:c,severity:sev,plain_english:pe,w};return null}
+function localAudit(text){
+  const seen=new Set(),flags=[];let score=0;
+  for(const t of sents(text)){const h=hit(t);if(h&&!seen.has(t)&&flags.length<12){seen.add(t);score+=h.w;flags.push({category:h.category,severity:h.severity,quote:t,plain_english:h.plain_english})}}
+  score=flags.length?Math.min(98,Math.max(35,score)):6;
+  return{risk_score:score,verdict:score<=30?"SAFE":score<=65?"CAUTION":"HIGH RISK",
+    tldr:flags.length?`Found ${flags.length} clause${flags.length>1?"s":""} that could work against you. This is an offline pattern scan, so add an API key for a full legal-style review.`:"No common trap patterns were found by the offline scanner. Add an API key for a deeper, context-aware review.",
+    red_flags:flags,safe_points:flags.length?[]:["No auto-renewal, data-selling, rights-grab or arbitration language found."],opt_out_email:""};
+}
+function localClause(t){const h=hit(t);return h?{is_trap:true,severity:h.severity,category:h.category,plain_english:h.plain_english,advice:"Ask for this clause to be removed or clarified in writing before you agree."}:{is_trap:false,severity:"NONE",category:"No obvious trap",plain_english:"The offline scanner found nothing unusual in this sentence. Context elsewhere in the document may still matter.",advice:"Switch off Demo Mode and add an API key for a deeper review."}}
+
+/* ---------- Mini AI audit (single clause) ---------- */
+const MINI=`You are a consumer-protection legal analyst. Judge ONLY the single clause the user sends. Reply with STRICTLY VALID JSON only, no markdown: {"is_trap":boolean,"severity":"HIGH"|"MEDIUM"|"LOW"|"NONE","category":"short label","plain_english":"1-2 sentences on what this means for an everyday person","advice":"one concrete next step"}`;
+async function apiRaw(system,user,max){
+  const key=$("key").value.trim(),ep=$("ep").value.trim()||DEF.ep,model=$("model").value.trim()||DEF.model;
+  if(!key)throw new Error("No API key set. Add one under API Configuration, or switch on Demo Mode.");
+  let res;
+  try{res=await fetch(ep,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model,temperature:0.1,max_tokens:max,messages:[{role:"system",content:system},{role:"user",content:user}]})})}
+  catch(e){throw new Error("Network error. Check your connection and endpoint (the provider must allow browser CORS requests).")}
+  if(res.status===401||res.status===403)throw new Error("Invalid or unauthorized API key.");
+  if(res.status===429)throw new Error("Rate limit reached. Wait a few seconds and try again.");
+  if(!res.ok)throw new Error("API error "+res.status+".");
+  const c=(await res.json()).choices?.[0]?.message?.content;if(!c)throw new Error("Empty response from the model.");return c;
+}
+async function miniAI(t){
+  let o;try{o=parseJSON(await apiRaw(MINI,"CLAUSE:\n"+t,500))}catch(e){throw e.message.startsWith("Unexpected")||e instanceof SyntaxError?new Error("Couldn't parse the model's reply. Please retry."):e}
+  const sv=String(o.severity||"NONE").toUpperCase();
+  return{is_trap:!!o.is_trap,severity:["HIGH","MEDIUM","LOW"].includes(sv)?sv:"NONE",category:o.category||"Clause",plain_english:o.plain_english||"",advice:o.advice||""};
+}
+
+/* ---------- Bottom sheet / popup card ---------- */
+function openSheet(html){
+  $("sheetBody").innerHTML=`<div class="sheethd"><b style="font:800 13px sans-serif;letter-spacing:1px;text-transform:uppercase">Clause Check</b><button id="shX" style="min-height:36px;padding:4px 14px">Close</button></div>`+html;
+  $("sheet").classList.add("on");$("shX").onclick=closeSheet;
+}
+function closeSheet(){$("sheet").classList.remove("on")}
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
+addEventListener("keydown",e=>{if(e.key==="Escape"){closeSheet();hideTB()}});
+async function scanSelection(text){
+  text=text.trim().slice(0,3000);
+  const q=`<blockquote>“${esc(text.length>400?text.slice(0,400)+"…":text)}”</blockquote>`;
+  openSheet(`<div class="sk" style="height:24px;width:55%;margin-bottom:14px"></div>${q}<div class="sk" style="height:14px;margin-bottom:8px"></div><div class="sk" style="height:14px;width:80%"></div>`);
+  try{
+    let r;
+    if($("demo").checked){await new Promise(s=>setTimeout(s,700));r=localClause(text)}else r=await miniAI(text);
+    const bad=r.is_trap&&r.severity!=="NONE";
+    openSheet(`<div class="fade"><span class="badge ${bad?r.severity:"SAFE"}">${bad?r.severity+" RISK":"Looks OK"}</span><h3>${bad?"Yes, this looks like a trap: ":""}${esc(r.category)}</h3>${q}<div class="mean">What this actually means for you</div><p style="margin:0 0 12px">${esc(r.plain_english)}</p>${r.advice?`<div class="mean">What to do</div><p style="margin:0">${esc(r.advice)}</p>`:""}</div>`);
+  }catch(e){openSheet(`${q}<div class="err">${esc(e.message)}</div>`)}
+}
+
+/* ---------- Floating selection toolbar ---------- */
+const tb=$("tb"),coarse=matchMedia("(pointer:coarse)").matches;let cur=null,lock=0,tmr;
+async function copyText(t){try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;opacity:0";document.body.appendChild(a);a.select();document.execCommand("copy");a.remove()}}
+function taRect(ta){
+  const cs=getComputedStyle(ta),m=document.createElement("div"),sp=document.createElement("span");
+  ["fontFamily","fontSize","fontWeight","lineHeight","letterSpacing"].forEach(k=>m.style[k]=cs[k]);
+  m.style.cssText+=`;position:absolute;visibility:hidden;left:-9999px;top:0;box-sizing:border-box;width:${ta.offsetWidth}px;padding:${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft};border:${cs.borderTopWidth} solid transparent;white-space:pre-wrap;overflow-wrap:break-word`;
+  m.textContent=ta.value.slice(0,ta.selectionStart);sp.textContent=ta.value.slice(ta.selectionStart,ta.selectionEnd)||".";m.appendChild(sp);document.body.appendChild(m);
+  const mr=m.getBoundingClientRect(),sr=sp.getClientRects()[0],tr=ta.getBoundingClientRect();m.remove();
+  const top=Math.max(tr.top,Math.min(tr.bottom-sr.height,tr.top+(sr.top-mr.top)-ta.scrollTop));
+  return{left:tr.left+(sr.left-mr.left),width:Math.min(sr.width,tr.width),top,bottom:top+sr.height};
+}
+function curSel(){
+  const ta=$("text");
+  if(document.activeElement===ta&&ta.selectionEnd>ta.selectionStart)return{ctx:"ta",text:ta.value.slice(ta.selectionStart,ta.selectionEnd),rect:taRect(ta)};
+  const s=getSelection();
+  if(s&&s.rangeCount&&!s.isCollapsed){const r=s.getRangeAt(0);if($("out").contains(r.commonAncestorContainer)){const t=s.toString().trim();if(t)return{ctx:"out",text:t,rect:r.getBoundingClientRect()}}}
+  return null;
+}
+function hideTB(){tb.style.display="none"}
+function updateTB(){
+  if(Date.now()-lock<700)return;
+  const c=curSel();
+  if(!c||c.text.trim().length<2){cur=null;hideTB();return}
+  cur=c;tb.style.display="flex";
+  const r=c.rect,w=tb.offsetWidth,h=tb.offsetHeight;
+  const x=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2));
+  // On touch devices Android draws its own menu above the selection, so we sit just below it.
+  let y=coarse?r.bottom+30:r.top-h-10;if(!coarse&&y<8)y=r.bottom+10;
+  tb.style.left=x+"px";tb.style.top=Math.max(8,Math.min(innerHeight-h-8,y))+"px";
+}
+const sched=d=>{clearTimeout(tmr);tmr=setTimeout(updateTB,d||120)};
+document.addEventListener("selectionchange",()=>sched(150));
+["mouseup","keyup"].forEach(e=>document.addEventListener(e,()=>sched(20)));
+document.addEventListener("touchend",()=>sched(300),{passive:true});
+$("text").addEventListener("select",()=>sched(20));
+addEventListener("scroll",()=>sched(60),true);addEventListener("resize",()=>sched(60));
+tb.addEventListener("mousedown",e=>e.preventDefault());
+tb.addEventListener("pointerdown",()=>{lock=Date.now()});
+tb.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b||!cur)return;const c=cur,a=b.dataset.a;
+  if(a==="copy"){await copyText(c.text);toast("Copied!");hideTB()}
+  else if(a==="all"){
+    if(c.ctx==="ta"){const t=$("text");t.focus();t.select()}
+    else{const r=document.createRange();r.selectNodeContents($("out"));const s=getSelection();s.removeAllRanges();s.addRange(r)}
+    lock=0;sched(30);
+  }else if(a==="scan"){hideTB();scanSelection(c.text)}
+});
+
+/* ---------- Camera / photo OCR (Tesseract.js) ---------- */
+$("upBtn").onclick=()=>$("file").click();
+$("camBtn").onclick=()=>$("cam").click();
+$("cam").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)runOCR(f)};
+function setProg(p,msg){if(p!=null){$("ocrFill").style.width=Math.round(p*100)+"%";$("ocrPct").textContent=Math.round(p*100)+"%"}if(msg)$("ocrMsg").textContent=msg}
+async function prep(file){
+  try{const b=await createImageBitmap(file),k=Math.min(1,2200/Math.max(b.width,b.height)),c=document.createElement("canvas");
+    c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);const x=c.getContext("2d");x.filter="grayscale(1) contrast(1.25)";x.drawImage(b,0,0,c.width,c.height);return c}
+  catch(e){return file}
+}
+async function runOCR(file){
+  if(!window.Tesseract){showError("The OCR engine didn't load. Check your connection and reload.");return}
+  $("ocr").hidden=false;setProg(0,"Preparing image…");$("fname").textContent="";
+  try{
+    const img=await prep(file);
+    const {data}=await Tesseract.recognize(img,"eng",{logger:m=>{
+      if(m.status==="recognizing text")setProg(m.progress,"Reading text…");
+      else{const n=String(m.status||"working");setProg(null,n.charAt(0).toUpperCase()+n.slice(1)+"…")}}});
+    const t=data.text.replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+    if(t.length<30)throw new Error("Couldn't read enough text. Retake the photo flat, in good light and in focus.");
+    setProg(1,"Done");$("text").value=t;updCount();$("fname").textContent="✓ Photo scanned";
+    setTimeout(()=>{$("ocr").hidden=true},500);$("scan").click();
+  }catch(e){$("ocr").hidden=true;showError(e.message||"OCR failed.")}
+}
+
+/* ---------- Android intent / deep-link / share-target ---------- */
+let ready=false;
+function ingest(t){
+  t=String(t||"").trim();if(!t)return;
+  $("text").value=t;updCount();$("fname").textContent="↗ Received from another app";
+  $("demo").checked=!$("key").value.trim();syncDemoUIOnly();
+  $("scan").click();
+}
+window.handleAndroidProcessText=t=>{ready?ingest(t):(window.__pending=t)};
+function readParams(){
+  const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));
+  return q.get("text")||q.get("shared_text")||h.get("text")||h.get("shared_text")||"";
+}
+
+/* ---------- PWA ---------- */
+let dip;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();dip=e;$("installBtn").hidden=false});
+$("installBtn").onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;dip=null;$("installBtn").hidden=true};
+async function setupPWA(){
+  if(/^https?:$/.test(location.protocol)){
+    try{
+      const img=new Image();img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(document.querySelector("header svg")));await img.decode();
+      const icon=n=>{const c=document.createElement("canvas");c.width=c.height=n;const x=c.getContext("2d"),p=n*.14;x.fillStyle="#fff";x.fillRect(0,0,n,n);x.drawImage(img,p,p,n-2*p,n-2*p);return c.toDataURL("image/png")};
+      const start=location.origin+location.pathname;
+      const m={name:"ClauseGuard",short_name:"ClauseGuard",description:"Instant Fine-Print & Trap Detector",start_url:start,scope:location.origin+location.pathname.replace(/[^/]*$/,""),display:"standalone",background_color:"#FFFFFF",theme_color:"#0A0A0A",
+        icons:[192,512].map(n=>({src:icon(n),sizes:n+"x"+n,type:"image/png",purpose:"any maskable"})),
+        share_target:{action:start,method:"GET",params:{title:"title",text:"text",url:"url"}}};
+      const l=document.createElement("link");l.rel="manifest";l.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:"application/manifest+json"}));document.head.appendChild(l);
+      const a=document.createElement("link");a.rel="apple-touch-icon";a.href=icon(180);document.head.appendChild(a);
+    }catch(e){}
+    if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+  }
+}
+
+/* ---------- Init ---------- */
+loadCfg();renderEmpty();syncDemo();ready=true;setupPWA();
+const dl=readParams();
+if(dl){try{history.replaceState(null,"",location.pathname)}catch(e){}ingest(dl)}
+else if(window.__pending)ingest(window.__pending);
+</script>
+</body>
+</html>
